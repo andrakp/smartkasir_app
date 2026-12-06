@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 // Mengimpor model data, database helper, dan formulir produk
 import '../models/produk.dart';
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import 'form_produk_page.dart';
 import 'kelola_pelanggan_page.dart';
 
@@ -180,25 +181,15 @@ class _DashboardPageState extends State<DashboardPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. FOTO PRODUK (TINGGI 105 SERAGAM)
+          // 1. FOTO PRODUK (TINGGI 105 SERAGAM — MENDUKUNG KAMERA BASE64 & URL WEB)
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             child: Stack(
               children: [
-                Image.network(
+                ThermalReceiptHelper.buildProductImage(
                   item.gambarUrl,
                   height: 105,
                   width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    height: 105,
-                    color: Colors.grey.shade200,
-                    child: const Icon(
-                      Icons.fastfood,
-                      size: 36,
-                      color: Colors.grey,
-                    ),
-                  ),
                 ),
 
                 // Badge diskon promo

@@ -619,7 +619,7 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: _cart.values.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final item = _cart.values.elementAt(index);
                           return Padding(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import '../models/transaksi.dart';
 
 class RiwayatTransaksiPage extends StatefulWidget {
@@ -19,27 +20,31 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
   // Format mata uang Rupiah
   final _currency = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
-  // Future daftar transaksi dan ringkasan omzet
+  // Future daftar transaksi, ringkasan omzet, dan top produk terlaris (Minggu 15)
   late Future<List<Transaksi>> _transaksiFuture;
   late Future<Map<String, dynamic>> _omzetFuture;
+  late Future<List<Map<String, dynamic>>> _topProdukFuture;
 
   @override
   void initState() {
     super.initState();
     _transaksiFuture = DatabaseHelper.instance.getAllTransaksi();
     _omzetFuture = DatabaseHelper.instance.getRingkasanOmzetHariIni();
+    _topProdukFuture = DatabaseHelper.instance.getTopProdukTerlaris(limit: 5);
   }
 
-  // Memuat ulang data transaksi dan ringkasan omzet hari ini dari SQLite
+  // Memuat ulang data transaksi, ringkasan omzet hari ini, dan produk terlaris dari SQLite
   Future<void> _muatDataRiwayat() async {
     final trxFuture = DatabaseHelper.instance.getAllTransaksi();
     final omzetFuture = DatabaseHelper.instance.getRingkasanOmzetHariIni();
+    final topProdukFuture = DatabaseHelper.instance.getTopProdukTerlaris(limit: 5);
     setState(() {
       _transaksiFuture = trxFuture;
       _omzetFuture = omzetFuture;
+      _topProdukFuture = topProdukFuture;
     });
     // Menunggu data selesai agar animasi RefreshIndicator berhenti tepat waktu
-    await Future.wait([trxFuture, omzetFuture]);
+    await Future.wait([trxFuture, omzetFuture, topProdukFuture]);
   }
 
   // Format string ISO 8601 ke tanggal yang mudah dibaca
@@ -154,6 +159,23 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Tutup'),
             ),
+            // [BARU MINGGU 15]: Tombol Cetak / Kirim Struk Thermal 58mm dari Riwayat Faktur
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _navy,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.print_outlined, size: 16),
+              label: const Text('Struk Thermal 58mm'),
+              onPressed: () {
+                Navigator.pop(ctx);
+                ThermalReceiptHelper.showThermalPreviewDialog(
+                  context,
+                  transaksi: trx,
+                  details: details,
+                );
+              },
+            ),
           ],
         );
       },
@@ -168,6 +190,19 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
         title: const Text('Riwayat Penjualan & Laporan'),
         centerTitle: true,
         actions: [
+          // [BARU MINGGU 15]: Tombol Ekspor Laporan Rekap Penjualan CSV
+          IconButton(
+            icon: const Icon(Icons.table_view),
+            tooltip: 'Ekspor Rekap CSV',
+            onPressed: () async {
+              final listTrx = await _transaksiFuture;
+              if (!context.mounted) return;
+              ThermalReceiptHelper.showCsvExportDialog(
+                context,
+                listTransaksi: listTrx,
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Segarkan Laporan',
@@ -187,19 +222,131 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
               _buildBannerOmzet(),
               const SizedBox(height: 20),
 
-              // 2. JUDUL DAFTAR TRANSAKSI
+              // 2. [BARU MINGGU 15]: ANALITIK TOP PRODUK TERLARIS (GROUP BY SQLITE)
+              _buildTopProdukTerlaris(),
+              const SizedBox(height: 20),
+
+              // 3. JUDUL DAFTAR TRANSAKSI
               const Text(
                 'Daftar Faktur Transaksi',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _navy),
               ),
               const SizedBox(height: 10),
 
-              // 3. DAFTAR KARTU FAKTUR DARI SQLITE
+              // 4. DAFTAR KARTU FAKTUR DARI SQLITE
               _buildDaftarFaktur(),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // [BARU MINGGU 15]: ANALITIK TOP PRODUK TERLARIS (GROUP BY SQLITE)
+  // ---------------------------------------------------------------
+  Widget _buildTopProdukTerlaris() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.trending_up, color: _navy, size: 20),
+            SizedBox(width: 6),
+            Text(
+              'Analitik Top Produk Terlaris',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _navy),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _topProdukFuture,
+          builder: (context, snapshot) {
+            final topList = snapshot.data ?? [];
+            if (topList.isEmpty) {
+              return Card(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: Colors.grey.shade200),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text(
+                    'Belum ada data analitik produk terjual.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ),
+              );
+            }
+
+            return Card(
+              elevation: 1,
+              color: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: List.generate(topList.length, (i) {
+                    final row = topList[i];
+                    final nama = row['nama_produk']?.toString() ?? 'Produk';
+                    final totalQty = (row['total_qty'] as num?)?.toInt() ?? 0;
+                    final totalOmzet = (row['total_omzet'] as num?)?.toDouble() ?? 0.0;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 13,
+                            backgroundColor: i == 0
+                                ? const Color(0xFFFBBF24)
+                                : _navy.withValues(alpha: 0.1),
+                            child: Text(
+                              '#${i + 1}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: i == 0 ? const Color(0xFF0F172A) : _navy,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  nama,
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                  'Terjual: $totalQty Pcs',
+                                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            _currency.format(totalOmzet),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              color: _navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 

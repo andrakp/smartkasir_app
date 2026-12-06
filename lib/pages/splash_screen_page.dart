@@ -71,7 +71,7 @@ class _SplashScreenPageState extends State<SplashScreenPage> {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 15,
                     offset: const Offset(0, 5),
                   ),
@@ -124,7 +124,7 @@ class _SplashScreenPageState extends State<SplashScreenPage> {
             ),
             const SizedBox(height: 40),
             Text(
-              'Versi 1.0.0 Modul Pertemuan 10',
+              'Versi 1.0.0 Modul Pertemuan 15',
               style: TextStyle(fontSize: 11, color: Colors.blue.shade200),
             ),
           ],

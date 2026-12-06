@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import '../models/produk.dart';
 import '../models/pelanggan.dart';
 import '../models/cart_item.dart';
@@ -915,6 +916,8 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
         nominalKembali: kembali,
         metodePembayaran: metode,
         statusTransaksi: 'SELESAI',
+        namaKaryawan: _activeCashierName,
+        namaPelanggan: namaPelanggan,
       );
 
       // Buat list Detail Transaksi
@@ -940,14 +943,10 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
 
       // Tampilkan Dialog Struk Digital
       _tampilkanStrukSukses(
-        nomorFaktur: nomorFaktur,
+        transaksi: trx,
+        details: details,
         waktu: waktu,
-        namaPelanggan: namaPelanggan,
         items: itemsStruk,
-        total: totalStruk,
-        nominalBayar: nominalBayar,
-        kembali: kembali,
-        metode: metode,
       );
     } catch (e) {
       if (!mounted) return;
@@ -959,14 +958,10 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
   // DIALOG STRUK DIGITAL
   // ---------------------------------------------------------------
   void _tampilkanStrukSukses({
-    required String nomorFaktur,
+    required Transaksi transaksi,
+    required List<DetailTransaksi> details,
     required DateTime waktu,
-    required String namaPelanggan,
     required List<CartItem> items,
-    required double total,
-    required double nominalBayar,
-    required double kembali,
-    required String metode,
   }) {
     showDialog(
       context: context,
@@ -985,11 +980,11 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('No Faktur: $nomorFaktur', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('No Faktur: ${transaksi.nomorFaktur}', style: const TextStyle(fontWeight: FontWeight.bold)),
               Text('Waktu: ${DateFormat('dd/MM/yyyy HH:mm').format(waktu)}'),
               Text('Kasir: $_activeCashierName'),
-              Text('Pelanggan: $namaPelanggan'),
-              Text('Metode: $metode'),
+              Text('Pelanggan: ${transaksi.namaPelanggan ?? "Pelanggan Umum"}'),
+              Text('Metode: ${transaksi.metodePembayaran}'),
               const Divider(),
 
               // Rincian barang
@@ -1012,13 +1007,29 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
               ),
               const Divider(),
 
-              _barisStruk('Total Belanja:', _currency.format(total), tebal: true),
-              _barisStruk('Uang Bayar:', _currency.format(nominalBayar)),
-              _barisStruk('Uang Kembali:', _currency.format(kembali), tebal: true, warna: Colors.green),
+              _barisStruk('Total Belanja:', _currency.format(transaksi.totalBelanja), tebal: true),
+              _barisStruk('Uang Bayar:', _currency.format(transaksi.nominalBayar)),
+              _barisStruk('Uang Kembali:', _currency.format(transaksi.nominalKembali), tebal: true, warna: Colors.green),
             ],
           ),
         ),
         actions: [
+          // [BARU MINGGU 15]: Tombol Preview & Cetak Struk Thermal 58mm (ESC/POS)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.print_outlined, size: 18),
+            label: const Text('Struk Thermal 58mm'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _navy,
+              side: const BorderSide(color: _navy),
+            ),
+            onPressed: () {
+              ThermalReceiptHelper.showThermalPreviewDialog(
+                context,
+                transaksi: transaksi,
+                details: details,
+              );
+            },
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _navy),
             onPressed: () => Navigator.pop(ctx),
